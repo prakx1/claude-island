@@ -38,6 +38,10 @@ enum AppSettings {
 
     private enum Keys {
         static let notificationSound = "notificationSound"
+        static let discordEnabled = "discordEnabled"
+        static let discordBotToken = "discordBotToken"
+        static let discordChannelId = "discordChannelId"
+        static let discordWebhookUrl = "discordWebhookUrl"
     }
 
     // MARK: - Notification Sound
@@ -54,5 +58,24 @@ enum AppSettings {
         set {
             defaults.set(newValue.rawValue, forKey: Keys.notificationSound)
         }
+    }
+
+    // MARK: - Discord Settings
+
+    /// Whether Discord notifications are enabled
+    static var discordEnabled: Bool {
+        get { defaults.bool(forKey: Keys.discordEnabled) }
+        set { defaults.set(newValue, forKey: Keys.discordEnabled) }
+    }
+
+    /// Discord webhook URL for sending notifications
+    static var discordWebhookUrl: String {
+        get { defaults.string(forKey: Keys.discordWebhookUrl) ?? "" }
+        set { defaults.set(newValue, forKey: Keys.discordWebhookUrl) }
+    }
+
+    /// Check if Discord is properly configured
+    static var isDiscordConfigured: Bool {
+        !discordWebhookUrl.isEmpty && discordWebhookUrl.contains("discord.com/api/webhooks")
     }
 }

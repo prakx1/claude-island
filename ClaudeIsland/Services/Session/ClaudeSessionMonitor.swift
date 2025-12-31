@@ -37,6 +37,9 @@ class ClaudeSessionMonitor: ObservableObject {
                     await SessionStore.shared.process(.hookReceived(event))
                 }
 
+                // Send Discord notification
+                DiscordNotifier.shared.notifySessionEvent(event)
+
                 if event.sessionPhase == .processing {
                     Task { @MainActor in
                         InterruptWatcherManager.shared.startWatching(
@@ -88,6 +91,12 @@ class ClaudeSessionMonitor: ObservableObject {
                 decision: "allow"
             )
 
+            // Notify Discord
+            DiscordNotifier.shared.notifyPermissionApproved(
+                sessionId: sessionId,
+                tool: permission.toolName
+            )
+
             await SessionStore.shared.process(
                 .permissionApproved(sessionId: sessionId, toolUseId: permission.toolUseId)
             )
@@ -104,6 +113,13 @@ class ClaudeSessionMonitor: ObservableObject {
             HookSocketServer.shared.respondToPermission(
                 toolUseId: permission.toolUseId,
                 decision: "deny",
+                reason: reason
+            )
+
+            // Notify Discord
+            DiscordNotifier.shared.notifyPermissionDenied(
+                sessionId: sessionId,
+                tool: permission.toolName,
                 reason: reason
             )
 

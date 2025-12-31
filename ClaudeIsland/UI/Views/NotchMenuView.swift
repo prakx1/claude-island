@@ -43,6 +43,13 @@ struct NotchMenuView: View {
                 .background(Color.white.opacity(0.08))
                 .padding(.vertical, 4)
 
+            // Integrations
+            DiscordSettingsRow()
+
+            Divider()
+                .background(Color.white.opacity(0.08))
+                .padding(.vertical, 4)
+
             // System settings
             MenuToggleRow(
                 icon: "power",
@@ -522,5 +529,177 @@ struct MenuToggleRow: View {
 
     private var textColor: Color {
         .white.opacity(isHovered ? 1.0 : 0.7)
+    }
+}
+
+// MARK: - Discord Settings Row
+
+struct DiscordSettingsRow: View {
+    @State private var isExpanded = false
+    @State private var isHovered = false
+    @State private var webhookUrl: String = AppSettings.discordWebhookUrl
+    @State private var isEnabled: Bool = AppSettings.discordEnabled
+    @State private var isTesting = false
+    @State private var testResult: Bool?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Main row (tap to expand)
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isExpanded.toggle()
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "bubble.left.and.bubble.right")
+                        .font(.system(size: 12))
+                        .foregroundColor(textColor)
+                        .frame(width: 16)
+
+                    Text("Discord")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(textColor)
+
+                    Spacer()
+
+                    if AppSettings.isDiscordConfigured && isEnabled {
+                        Circle()
+                            .fill(TerminalColors.green)
+                            .frame(width: 6, height: 6)
+                        Text("On")
+                            .font(.system(size: 11))
+                            .foregroundColor(.white.opacity(0.4))
+                    } else {
+                        Text("Off")
+                            .font(.system(size: 11))
+                            .foregroundColor(.white.opacity(0.4))
+                    }
+
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 10))
+                        .foregroundColor(.white.opacity(0.4))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(isHovered ? Color.white.opacity(0.08) : Color.clear)
+                )
+            }
+            .buttonStyle(.plain)
+            .onHover { isHovered = $0 }
+
+            // Expanded settings
+            if isExpanded {
+                VStack(spacing: 8) {
+                    // Enable toggle
+                    HStack {
+                        Text("Enable Notifications")
+                            .font(.system(size: 12))
+                            .foregroundColor(.white.opacity(0.7))
+
+                        Spacer()
+
+                        Toggle("", isOn: $isEnabled)
+                            .toggleStyle(SwitchToggleStyle(tint: TerminalColors.green))
+                            .scaleEffect(0.7)
+                            .onChange(of: isEnabled) { _, newValue in
+                                AppSettings.discordEnabled = newValue
+                            }
+                    }
+                    .padding(.horizontal, 12)
+
+                    // Webhook URL input
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Webhook URL")
+                            .font(.system(size: 11))
+                            .foregroundColor(.white.opacity(0.5))
+
+                        TextField("https://discord.com/api/webhooks/...", text: $webhookUrl)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 11, design: .monospaced))
+                            .foregroundColor(.white)
+                            .padding(8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(Color.black.opacity(0.3))
+                            )
+                            .onChange(of: webhookUrl) { _, newValue in
+                                AppSettings.discordWebhookUrl = newValue
+                                testResult = nil
+                            }
+                    }
+                    .padding(.horizontal, 12)
+
+                    // Test button
+                    HStack {
+                        Button {
+                            testWebhook()
+                        } label: {
+                            HStack(spacing: 6) {
+                                if isTesting {
+                                    ProgressView()
+                                        .scaleEffect(0.5)
+                                        .frame(width: 12, height: 12)
+                                } else if let result = testResult {
+                                    Image(systemName: result ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                        .foregroundColor(result ? TerminalColors.green : .red)
+                                }
+                                Text(isTesting ? "Testing..." : "Test Connection")
+                                    .font(.system(size: 11, weight: .medium))
+                            }
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 6)
+                                    .fill(Color.white.opacity(0.1))
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(isTesting || webhookUrl.isEmpty)
+
+                        Spacer()
+
+                        // Help link
+                        Button {
+                            if let url = URL(string: "https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        } label: {
+                            Text("How to get webhook?")
+                                .font(.system(size: 10))
+                                .foregroundColor(TerminalColors.blue)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 8)
+                }
+                .padding(.top, 8)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.white.opacity(0.03))
+                )
+                .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    private var textColor: Color {
+        .white.opacity(isHovered ? 1.0 : 0.7)
+    }
+
+    private func testWebhook() {
+        isTesting = true
+        testResult = nil
+
+        Task {
+            let result = await DiscordNotifier.shared.testConnection()
+            await MainActor.run {
+                isTesting = false
+                testResult = result
+            }
+        }
     }
 }
